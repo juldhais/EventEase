@@ -1,0 +1,106 @@
+@page "/events"
+@rendermode InteractiveServer
+@using EventEase.Models
+@using EventEase.Services
+@inject EventService EventService
+@inject NavigationManager Navigation
+
+<PageTitle>Browse Events - EventEase</PageTitle>
+
+<div class="events-container">
+    <div class="page-header">
+        <h1>Browse Events</h1>
+        <p class="lead">Discover and register for upcoming corporate and social events</p>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center p-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (events.Any())
+    {
+        <div class="filter-section mb-4">
+            <label class="me-2">Filter by category:</label>
+            <select class="form-select" style="width: auto; display: inline-block;" @onchange="OnCategoryChanged">
+                <option value="">All Categories</option>
+                <option value="Technology">Technology</option>
+                <option value="Business">Business</option>
+                <option value="Corporate">Corporate</option>
+                <option value="Social">Social</option>
+            </select>
+        </div>
+
+        <div class="row g-4">
+            @foreach (var eventItem in filteredEvents)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <EventCard 
+                        Event="eventItem" 
+                        OnViewDetails="NavigateToDetails"
+                        OnRegister="NavigateToRegistration" />
+                </div>
+            }
+        </div>
+
+        @if (!filteredEvents.Any())
+        {
+            <div class="alert alert-info">
+                No events found in this category.
+            </div>
+        }
+    }
+    else
+    {
+        <div class="alert alert-warning">
+            No events available at the moment. Please check back later.
+        </div>
+    }
+</div>
+
+@code {
+    private List<Event> events = new();
+    private List<Event> filteredEvents = new();
+    private bool isLoading = true;
+    private string selectedCategory = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEvents();
+    }
+
+    private async Task LoadEvents()
+    {
+        isLoading = true;
+        events = await EventService.GetAllEventsAsync();
+        filteredEvents = events;
+        isLoading = false;
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        selectedCategory = e.Value?.ToString() ?? "";
+        
+        if (string.IsNullOrWhiteSpace(selectedCategory))
+        {
+            filteredEvents = events;
+        }
+        else
+        {
+            filteredEvents = events.Where(ev => ev.Category == selectedCategory).ToList();
+        }
+    }
+
+    private void NavigateToDetails(int eventId)
+    {
+        Navigation.NavigateTo($"/events/{eventId}");
+    }
+
+    private void NavigateToRegistration(int eventId)
+    {
+        Navigation.NavigateTo($"/register/{eventId}");
+    }
+}

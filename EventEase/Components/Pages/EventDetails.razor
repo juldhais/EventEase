@@ -1,0 +1,174 @@
+@page "/events/{EventId:int}"
+@rendermode InteractiveServer
+@using EventEase.Models
+@using EventEase.Services
+@inject EventService EventService
+@inject UserSessionService SessionService
+@inject NavigationManager Navigation
+
+<PageTitle>@(eventDetails?.Name ?? "Event Details") - EventEase</PageTitle>
+
+<div class="event-details-container">
+    @if (isLoading)
+    {
+        <div class="text-center p-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (eventDetails == null)
+    {
+        <div class="alert alert-danger">
+            <h4>Event Not Found</h4>
+            <p>The event you're looking for doesn't exist or has been removed.</p>
+            <a href="/events" class="btn btn-primary">Back to Events</a>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="event-header">
+                    <div class="back-link">
+                        <a href="/events" class="btn btn-sm btn-outline-secondary">
+                            <span class="bi bi-arrow-left"></span> Back to Events
+                        </a>
+                    </div>
+                    
+                    <div class="category-badge">@eventDetails.Category</div>
+                    <h1>@eventDetails.Name</h1>
+                    
+                    <div class="event-meta">
+                        <div class="meta-item">
+                            <span class="bi bi-calendar-event"></span>
+                            <span>@eventDetails.Date.ToString("dddd, MMMM dd, yyyy")</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="bi bi-clock"></span>
+                            <span>@eventDetails.Date.ToString("hh:mm tt")</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="bi bi-geo-alt"></span>
+                            <span>@eventDetails.Location</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="event-image-large">
+                    <img src="@eventDetails.ImageUrl" alt="@eventDetails.Name" />
+                </div>
+
+                <div class="event-description-section">
+                    <h2>About This Event</h2>
+                    <p>@eventDetails.Description</p>
+                    
+                    <h3>Event Highlights</h3>
+                    <ul>
+                        <li>Network with industry professionals and peers</li>
+                        <li>Gain insights from expert speakers and presentations</li>
+                        <li>Interactive sessions and hands-on workshops</li>
+                        <li>Refreshments and catering provided</li>
+                        <li>Certificate of attendance</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="registration-sidebar">
+                    <div class="capacity-info">
+                        <h3>Availability</h3>
+                        <div class="progress mb-3" style="height: 30px;">
+                            <div class="progress-bar" 
+                                 role="progressbar" 
+                                 style="width: @capacityPercentage%"
+                                 aria-valuenow="@capacityPercentage" 
+                                 aria-valuemin="0" 
+                                 aria-valuemax="100">
+                                @eventDetails.RegisteredAttendees / @eventDetails.Capacity
+                            </div>
+                        </div>
+                        <p class="text-muted">
+                            <strong>@eventDetails.AvailableSpots</strong> spots remaining
+                        </p>
+                    </div>
+
+                    @if (isRegistered)
+                    {
+                        <div class="alert alert-success">
+                            <span class="bi bi-check-circle"></span> You're registered for this event!
+                        </div>
+                    }
+
+                    @if (eventDetails.IsFull)
+                    {
+                        <button class="btn btn-secondary btn-lg w-100" disabled>
+                            Event Full
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-primary btn-lg w-100 mb-3" @onclick="RegisterNow">
+                            <span class="bi bi-pencil-square"></span> Register Now
+                        </button>
+                    }
+
+                    <div class="event-info-box">
+                        <h4>Event Information</h4>
+                        <div class="info-item">
+                            <strong>Category:</strong>
+                            <span>@eventDetails.Category</span>
+                        </div>
+                        <div class="info-item">
+                            <strong>Duration:</strong>
+                            <span>Full Day Event</span>
+                        </div>
+                        <div class="info-item">
+                            <strong>Dress Code:</strong>
+                            <span>Business Casual</span>
+                        </div>
+                        <div class="info-item">
+                            <strong>Parking:</strong>
+                            <span>Available On-Site</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event? eventDetails;
+    private bool isLoading = true;
+    private bool isRegistered = false;
+    private double capacityPercentage => eventDetails != null 
+        ? (double)eventDetails.RegisteredAttendees / eventDetails.Capacity * 100 
+        : 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEventDetails();
+        CheckIfRegistered();
+    }
+
+    private async Task LoadEventDetails()
+    {
+        isLoading = true;
+        eventDetails = await EventService.GetEventByIdAsync(EventId);
+        isLoading = false;
+    }
+
+    private void CheckIfRegistered()
+    {
+        isRegistered = SessionService.IsRegisteredForEvent(EventId);
+    }
+
+    private void RegisterNow()
+    {
+        Navigation.NavigateTo($"/register/{EventId}");
+    }
+}

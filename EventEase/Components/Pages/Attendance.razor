@@ -1,0 +1,231 @@
+@page "/attendance"
+@rendermode InteractiveServer
+@using EventEase.Models
+@using EventEase.Services
+@inject UserSessionService SessionService
+@inject EventService EventService
+
+<PageTitle>Attendance Tracker - EventEase</PageTitle>
+
+<div class="attendance-container">
+    <div class="page-header">
+        <h1>Attendance Tracker</h1>
+        <p class="lead">Monitor event participation and registration statistics</p>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="bi bi-people-fill"></span>
+                    <h3>Total Attendees</h3>
+                </div>
+                <div class="metric-value">@GetTotalAttendees()</div>
+                <p class="metric-label">Across all events</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="bi bi-graph-up"></span>
+                    <h3>Average Capacity</h3>
+                </div>
+                <div class="metric-value">@GetAverageCapacity()%</div>
+                <p class="metric-label">Events filling up</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="metric-card">
+                <div class="metric-header">
+                    <span class="bi bi-calendar-check"></span>
+                    <h3>My Participation</h3>
+                </div>
+                <div class="metric-value">@SessionService.GetTotalRegistrations()</div>
+                <p class="metric-label">Events registered</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="attendance-table-section">
+        <h2>Event Attendance Overview</h2>
+        
+        @if (events.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Event Name</th>
+                            <th>Date</th>
+                            <th>Location</th>
+                            <th>Category</th>
+                            <th>Registered</th>
+                            <th>Capacity</th>
+                            <th>Fill Rate</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var evt in events)
+                        {
+                            var fillRate = (double)evt.RegisteredAttendees / evt.Capacity * 100;
+                            <tr class="@(SessionService.IsRegisteredForEvent(evt.Id) ? "table-primary" : "")">
+                                <td>
+                                    <strong>@evt.Name</strong>
+                                    @if (SessionService.IsRegisteredForEvent(evt.Id))
+                                    {
+                                        <span class="badge bg-success ms-2">Registered</span>
+                                    }
+                                </td>
+                                <td>@evt.Date.ToString("MMM dd, yyyy")</td>
+                                <td>@evt.Location</td>
+                                <td>
+                                    <span class="category-badge">@evt.Category</span>
+                                </td>
+                                <td>@evt.RegisteredAttendees</td>
+                                <td>@evt.Capacity</td>
+                                <td>
+                                    <div class="progress" style="width: 100px;">
+                                        <div class="progress-bar @GetProgressBarClass(fillRate)" 
+                                             role="progressbar" 
+                                             style="width: @fillRate%" 
+                                             aria-valuenow="@fillRate" 
+                                             aria-valuemin="0" 
+                                             aria-valuemax="100">
+                                            @fillRate.ToString("F0")%
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (evt.IsFull)
+                                    {
+                                        <span class="badge bg-danger">Full</span>
+                                    }
+                                    else if (evt.AvailableSpots <= 20)
+                                    {
+                                        <span class="badge bg-warning">Limited</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Available</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="attendance-summary mt-4">
+                <h3>Summary Statistics</h3>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="summary-item">
+                            <span class="summary-label">Total Events:</span>
+                            <span class="summary-value">@events.Count</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="summary-item">
+                            <span class="summary-label">Events Full:</span>
+                            <span class="summary-value">@events.Count(e => e.IsFull)</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="summary-item">
+                            <span class="summary-label">Total Capacity:</span>
+                            <span class="summary-value">@events.Sum(e => e.Capacity)</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="summary-item">
+                            <span class="summary-label">Available Spots:</span>
+                            <span class="summary-value">@events.Sum(e => e.AvailableSpots)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info">
+                <p>No events available to track.</p>
+            </div>
+        }
+    </div>
+
+    <div class="participation-section mt-4">
+        <h2>My Participation Details</h2>
+        
+        @if (SessionService.GetUserRegistrations().Any())
+        {
+            <div class="row">
+                @foreach (var registration in SessionService.GetUserRegistrations())
+                {
+                    var evt = events.FirstOrDefault(e => e.Id == registration.EventId);
+                    if (evt != null)
+                    {
+                        <div class="col-md-6 mb-3">
+                            <div class="participation-card">
+                                <h4>@evt.Name</h4>
+                                <div class="participation-details">
+                                    <div class="detail-row">
+                                        <span>Registered On:</span>
+                                        <strong>@registration.RegistrationDate.ToString("MMM dd, yyyy")</strong>
+                                    </div>
+                                    <div class="detail-row">
+                                        <span>Event Date:</span>
+                                        <strong>@evt.Date.ToString("MMM dd, yyyy")</strong>
+                                    </div>
+                                    <div class="detail-row">
+                                        <span>Tickets:</span>
+                                        <strong>@registration.NumberOfTickets</strong>
+                                    </div>
+                                    <div class="detail-row">
+                                        <span>Location:</span>
+                                        <strong>@evt.Location</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-participation">
+                <p>You haven't registered for any events yet.</p>
+                <a href="/events" class="btn btn-primary">Browse Events</a>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Event> events = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        events = await EventService.GetAllEventsAsync();
+    }
+
+    private int GetTotalAttendees()
+    {
+        return events.Sum(e => e.RegisteredAttendees);
+    }
+
+    private int GetAverageCapacity()
+    {
+        if (!events.Any()) return 0;
+        var avgCapacity = events.Average(e => (double)e.RegisteredAttendees / e.Capacity * 100);
+        return (int)Math.Round(avgCapacity);
+    }
+
+    private string GetProgressBarClass(double fillRate)
+    {
+        if (fillRate >= 90) return "bg-danger";
+        if (fillRate >= 70) return "bg-warning";
+        return "bg-success";
+    }
+}

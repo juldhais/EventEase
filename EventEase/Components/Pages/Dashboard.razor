@@ -1,0 +1,200 @@
+@page "/dashboard"
+@rendermode InteractiveServer
+@using EventEase.Models
+@using EventEase.Services
+@inject UserSessionService SessionService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>My Dashboard - EventEase</PageTitle>
+
+<div class="dashboard-container">
+    <div class="dashboard-header">
+        <h1>My Dashboard</h1>
+        <p class="lead">Track your event registrations and session activity</p>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <span class="bi bi-calendar-check"></span>
+                </div>
+                <div class="stat-content">
+                    <h3>@SessionService.GetTotalRegistrations()</h3>
+                    <p>Total Registrations</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <span class="bi bi-clock-history"></span>
+                </div>
+                <div class="stat-content">
+                    <h3>@FormatSessionDuration()</h3>
+                    <p>Session Duration</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <span class="bi bi-person-check"></span>
+                </div>
+                <div class="stat-content">
+                    <h3>@GetTotalTickets()</h3>
+                    <p>Total Tickets</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <span class="bi bi-calendar-event"></span>
+                </div>
+                <div class="stat-content">
+                    <h3>@GetUpcomingEvents()</h3>
+                    <p>Upcoming Events</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(SessionService.CurrentSession.UserName))
+    {
+        <div class="user-info-section mb-4">
+            <div class="user-info-card">
+                <h3>User Information</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <strong>Name:</strong>
+                        <span>@SessionService.CurrentSession.UserName</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Email:</strong>
+                        <span>@SessionService.CurrentSession.Email</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>Session Started:</strong>
+                        <span>@SessionService.CurrentSession.SessionStartTime.ToString("MMM dd, yyyy hh:mm tt")</span>
+                    </div>
+                    <div class="info-item">
+                        <strong>User ID:</strong>
+                        <span>@SessionService.CurrentSession.UserId.Substring(0, 8)...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="registrations-section">
+        <h2>My Registrations</h2>
+        
+        @if (SessionService.GetUserRegistrations().Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Event Name</th>
+                            <th>Registration Date</th>
+                            <th>Contact Email</th>
+                            <th>Tickets</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var reg in SessionService.GetUserRegistrations())
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@reg.EventName</strong>
+                                </td>
+                                <td>@reg.RegistrationDate.ToString("MMM dd, yyyy")</td>
+                                <td>@reg.Email</td>
+                                <td>
+                                    <span class="badge bg-primary">@reg.NumberOfTickets</span>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => ViewEventDetails(reg.EventId)">
+                                        View Event
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <span class="bi bi-calendar-x empty-icon"></span>
+                <h3>No Registrations Yet</h3>
+                <p>You haven't registered for any events. Browse our upcoming events to get started!</p>
+                <a href="/events" class="btn btn-primary">Browse Events</a>
+            </div>
+        }
+    </div>
+
+    <div class="session-info-section mt-4">
+        <div class="session-card">
+            <h3>Session Activity</h3>
+            <p>This dashboard tracks your current session activity. Your registration data is stored locally for this session.</p>
+            <div class="session-details">
+                <div class="session-item">
+                    <span class="bi bi-activity"></span>
+                    <span>Session Active: @IsSessionActive()</span>
+                </div>
+                <div class="session-item">
+                    <span class="bi bi-shield-check"></span>
+                    <span>Data stored securely in session state</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        SessionService.OnSessionChanged += StateHasChanged;
+    }
+
+    private string FormatSessionDuration()
+    {
+        var duration = SessionService.GetSessionDuration();
+        if (duration.TotalMinutes < 60)
+            return $"{(int)duration.TotalMinutes}m";
+        else if (duration.TotalHours < 24)
+            return $"{(int)duration.TotalHours}h {duration.Minutes}m";
+        else
+            return $"{(int)duration.TotalDays}d {duration.Hours}h";
+    }
+
+    private int GetTotalTickets()
+    {
+        return SessionService.GetUserRegistrations().Sum(r => r.NumberOfTickets);
+    }
+
+    private int GetUpcomingEvents()
+    {
+        return SessionService.GetUserRegistrations().Count;
+    }
+
+    private string IsSessionActive()
+    {
+        return SessionService.GetSessionDuration().TotalMinutes > 0 ? "Yes" : "No";
+    }
+
+    private void ViewEventDetails(int eventId)
+    {
+        Navigation.NavigateTo($"/events/{eventId}");
+    }
+
+    public void Dispose()
+    {
+        SessionService.OnSessionChanged -= StateHasChanged;
+    }
+}
